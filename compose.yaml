@@ -1,0 +1,86 @@
+name: physbuild
+
+x-api: &api
+  environment:
+    PHYSBUILD_API_HOST: 0.0.0.0
+    PHYSBUILD_API_PORT: "8000"
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - |
+        from urllib.request import urlopen
+
+        urlopen("http://127.0.0.1:8000/health", timeout=2).close()
+    interval: 3s
+    timeout: 3s
+    retries: 12
+
+services:
+  gateway:
+    <<: *api
+    image: physbuild-gateway:local
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    env_file:
+      - env/common.env
+      - env/gateway.env
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8000}:8000"
+    depends_on:
+      store:
+        condition: service_healthy
+      analyze:
+        condition: service_healthy
+
+  store:
+    <<: *api
+    image: physbuild-store:local
+    build:
+      context: .
+      dockerfile: store/Dockerfile
+    env_file:
+      - env/common.env
+      - env/store.env
+      - path: env/store.local.env
+        required: false
+    volumes:
+      - store-data:/data
+
+  analyze:
+    <<: *api
+    image: physbuild-analyze:local
+    build:
+      context: .
+      dockerfile: analyze/Dockerfile
+    env_file:
+      - env/common.env
+      - env/analyze.env
+    volumes:
+      - analyze-data:/data
+
+  minio:
+    image: physbuild-minio
+    build:
+      context: .
+      dockerfile: Dockerfile.minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    env_file:
+      - env/minio.env
+      - path: env/minio.local.env
+        required: false
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  store-data:
+  analyze-data:
+  minio-data:
+

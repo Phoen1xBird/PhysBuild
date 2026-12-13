@@ -1,0 +1,7 @@
+fastapi==0.168.0
+httpx==0.29.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-multipart==0.0.34
+sse-starlette==3.7.3
+uvicorn==0.56.0
